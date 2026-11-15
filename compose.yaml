@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: workout_diary
+      POSTGRES_USER: diary
+      POSTGRES_PASSWORD: ${DIARY_DB_PASSWORD:?Set DIARY_DB_PASSWORD in .env}
+    volumes:
+      - diary_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "diary", "-d", "workout_diary"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DIARY_SECRET_KEY: ${DIARY_SECRET_KEY:?Set DIARY_SECRET_KEY in .env}
+      DIARY_DB_PASSWORD: ${DIARY_DB_PASSWORD:?Set DIARY_DB_PASSWORD in .env}
+      DIARY_DB_HOST: db
+      DIARY_DB_PORT: "5432"
+    ports:
+      - "127.0.0.1:8766:8000"
+volumes:
+  diary_data:
