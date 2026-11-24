@@ -3,15 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>О проекте «Дневник тренировок»</title>
-  <link rel="stylesheet" href="./about.css">
+  <title>Дневник тренировок</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
 </head>
-<body>
-  <header class="topbar"><div class="container">Учебный проект</div></header>
-  <main class="container intro">
-    <h1>Дневник тренировок</h1>
-    <p>Записывайте занятия и смотрите историю упражнений, подходов, повторений и рабочих весов.</p>
+<body data-mode="demo">
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <a class="brand" href="#history"><span class="brand__mark" aria-hidden="true">Д</span>Дневник тренировок</a>
+      <button id="logout" class="button button--plain" type="button" hidden>Выйти</button>
+    </div>
+  </header>
+  <main class="container content" id="main">
+    <p id="demo" class="demo" hidden>Демонстрационная версия. Изменения хранятся в этом браузере.</p>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <section id="screen" aria-labelledby="page-title">
+      <h1 id="page-title" tabindex="-1">Мои тренировки</h1>
+      <p>Загрузка…</p>
+    </section>
+    <noscript><p>Для работы дневника включите JavaScript.</p></noscript>
   </main>
-  <footer class="container footer">Индивидуальный вариант № 11</footer>
+  <footer class="container footer">
+    <a href="./about.html">О проекте</a>
+    <a id="api-link" href="./api/" hidden>Маршруты API</a>
+  </footer>
+  <template id="exercise-template">
+    <fieldset class="exercise">
+      <legend>Упражнение</legend>
+      <div class="exercise__fields">
+        <label class="field field--name">Название
+          <input name="name" required maxlength="120" placeholder="Например, приседания">
+        </label>
+        <label class="field">Подходы <input name="sets" type="number" min="1" max="2147483647" step="1" required></label>
+        <label class="field">Повторения <input name="reps" type="number" min="1" max="2147483647" step="1" required></label>
+        <label class="field">Вес, кг <input name="weight_kg" type="number" min="0" max="9999.99" step="0.01" required></label>
+      </div>
+      <button class="button button--plain exercise__remove" type="button">Убрать упражнение</button>
+    </fieldset>
+  </template>
 </body>
 </html>
