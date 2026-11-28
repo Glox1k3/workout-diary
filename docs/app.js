@@ -3,9 +3,12 @@ const notice = document.querySelector('#notice');
 const logout = document.querySelector('#logout');
 const demo = document.body.dataset.mode === 'demo';
 const storageKey = 'workout-diary-demo-v1';
+const collection = './api/workouts/';
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 let routeVersion = 0;
+let guest = false;
+let loadingDemo;
 
 document.querySelector('#demo').hidden = !demo;
 document.querySelector('#api-link').hidden = demo;
@@ -17,18 +20,47 @@ class RequestError extends Error {
   }
 }
 
-function demoWorkouts() {
+async function request(path, method = 'GET', body) {
+  const headers = { Accept: 'application/json' };
+  if (method !== 'GET') {
+    const { csrfToken } = await request('./api/auth/csrf/');
+    headers['X-CSRFToken'] = csrfToken;
+  }
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let response;
+  try {
+    response = await fetch(path, {
+      method, headers, credentials: 'same-origin', cache: 'no-store',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new RequestError('Нет связи с сервером. Проверьте подключение и повторите попытку.');
+  }
+  if (response.status === 204) return null;
+  const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
+  if (!response.ok) {
+    const fields = Object.values(data?.errors ?? {}).flat().join(' ');
+    const prefix = data?.exercise ? `Упражнение ${data.exercise}. ` : '';
+    const message = data?.error || (fields && prefix + fields) || `Ошибка сервера (${response.status}). Повторите попытку.`;
+    throw new RequestError(message, response.status);
+  }
+  if (!data) throw new RequestError('Сервер вернул неожиданный ответ.');
+  return data;
+}
+
+async function demoWorkouts() {
   const stored = localStorage.getItem(storageKey);
-  return stored === null ? ({
-  "workouts": [
-    {"id": 3, "title": "Спина и плечи", "date": "2026-11-28", "exercises": [{"name": "Тяга верхнего блока", "sets": 3, "reps": 12, "weight_kg": "35.00"}, {"name": "Жим гантелей сидя", "sets": 3, "reps": 10, "weight_kg": "12.00"}]},
-    {"id": 2, "title": "Ноги и корпус", "date": "2026-11-25", "exercises": [{"name": "Приседания со штангой", "sets": 4, "reps": 8, "weight_kg": "45.00"}, {"name": "Румынская тяга", "sets": 3, "reps": 10, "weight_kg": "40.00"}, {"name": "Скручивания", "sets": 3, "reps": 15, "weight_kg": "0.00"}]},
-    {"id": 1, "title": "Грудь и руки", "date": "2026-11-22", "exercises": [{"name": "Жим штанги лёжа", "sets": 4, "reps": 8, "weight_kg": "40.00"}, {"name": "Сгибание рук с гантелями", "sets": 3, "reps": 12, "weight_kg": "8.00"}]}
-  ]
-}).workouts : JSON.parse(stored);
+  if (stored !== null) return JSON.parse(stored);
+  loadingDemo ??= request('./demo.json').then(({ workouts }) => {
+    localStorage.setItem(storageKey, JSON.stringify(workouts));
+    return workouts;
+  }).finally(() => { loadingDemo = undefined; });
+  return loadingDemo;
 }
 
 async function workouts(method = 'GET', id, data) {
+  if (!demo) return request(id ? `${collection}${id}/` : collection, method, data);
   const rows = await demoWorkouts();
   const index = rows.findIndex((row) => row.id === id);
   if (id && index === -1) throw new RequestError('Тренировка не найдена.', 404);
@@ -202,9 +234,46 @@ function workoutForm(row, focus) {
   });
 }
 
+function auth(register, focus) {
+  guest = true;
+  logout.hidden = true;
+  setScreen(register ? 'Регистрация' : 'Вход в дневник', `<div class="heading"><h1></h1></div>
+    <form class="form form--auth panel"><label class="field">Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+    <label class="field">Пароль<input type="password" name="password" maxlength="256" autocomplete="${register ? 'new-password' : 'current-password'}" required></label>
+    <p class="error" role="alert" hidden></p><div class="actions"><button class="button button--primary" type="submit">${register ? 'Зарегистрироваться' : 'Войти'}</button>
+    <a class="button button--plain" href="${register ? '#login' : '#register'}">${register ? 'К входу' : 'Создать аккаунт'}</a></div></form>`, focus);
+  const form = screen.querySelector('form');
+  const submit = form.querySelector('[type=submit]');
+  const feedback = form.querySelector('[role=alert]');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    feedback.hidden = true;
+    try {
+      const values = Object.fromEntries(new FormData(form));
+      if (register) await request('./api/auth/register/', 'POST', values);
+      await request('./api/auth/login/', 'POST', values);
+      guest = false;
+      logout.hidden = false;
+      if (location.hash === '#history') await render(true);
+      else location.hash = 'history';
+      showNotice(register ? 'Аккаунт создан. Вы вошли в дневник.' : 'Вы вошли в дневник.');
+    } catch (error) {
+      formError(feedback, error);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
 async function render(focus = false) {
   const version = ++routeVersion;
   const route = location.hash.slice(1) || 'history';
+  if (!demo && (route === 'login' || route === 'register' || guest)) {
+    screen.removeAttribute('aria-busy');
+    auth(route === 'register', focus);
+    return;
+  }
   const match = route.match(/^(workout|edit)\/([1-9]\d*)$/);
   screen.setAttribute('aria-busy', 'true');
   setScreen('Дневник тренировок', '<div class="heading"><h1></h1></div><p class="state" role="status">Загрузка…</p>');
@@ -218,7 +287,9 @@ async function render(focus = false) {
     else history(result.workouts, focus);
   } catch (error) {
     if (version !== routeVersion) return;
-    {
+    if (!demo && error.status === 401) {
+      auth(false, focus);
+    } else {
       setScreen('Не удалось загрузить данные', '<div class="heading"><h1></h1></div><div class="state"><p class="error" role="alert"></p><button class="button button--plain" type="button">Повторить</button> <a class="button button--plain" href="#history">К истории</a></div>', focus);
       screen.querySelector('[role=alert]').textContent = error.message;
       screen.querySelector('button').addEventListener('click', () => render(true));
@@ -227,6 +298,19 @@ async function render(focus = false) {
     if (version === routeVersion) screen.removeAttribute('aria-busy');
   }
 }
+
+logout.addEventListener('click', async () => {
+  logout.disabled = true;
+  try {
+    await request('./api/auth/logout/', 'POST');
+    location.hash = 'login';
+    showNotice('Вы вышли из дневника.');
+  } catch (error) {
+    showNotice(error.message, true);
+  } finally {
+    logout.disabled = false;
+  }
+});
 
 window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);

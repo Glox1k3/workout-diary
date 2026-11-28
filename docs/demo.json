@@ -1,0 +1,7 @@
+{
+  "workouts": [
+    {"id": 3, "title": "Спина и плечи", "date": "2026-11-28", "exercises": [{"name": "Тяга верхнего блока", "sets": 3, "reps": 12, "weight_kg": "35.00"}, {"name": "Жим гантелей сидя", "sets": 3, "reps": 10, "weight_kg": "12.00"}]},
+    {"id": 2, "title": "Ноги и корпус", "date": "2026-11-25", "exercises": [{"name": "Приседания со штангой", "sets": 4, "reps": 8, "weight_kg": "45.00"}, {"name": "Румынская тяга", "sets": 3, "reps": 10, "weight_kg": "40.00"}, {"name": "Скручивания", "sets": 3, "reps": 15, "weight_kg": "0.00"}]},
+    {"id": 1, "title": "Грудь и руки", "date": "2026-11-22", "exercises": [{"name": "Жим штанги лёжа", "sets": 4, "reps": 8, "weight_kg": "40.00"}, {"name": "Сгибание рук с гантелями", "sets": 3, "reps": 12, "weight_kg": "8.00"}]}
+  ]
+}
