@@ -1,11 +1,27 @@
-:root { color-scheme: light; font: 100%/1.5 system-ui, sans-serif; color: #182b26; background: #f3f6f1; }
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
-.container { width: min(100% - 2rem, 65rem); margin-inline: auto; }
-.topbar { background: white; border-bottom: 1px solid #c9d6ce; padding-block: 1.4rem; font-weight: 700; }
-.intro { flex: 1; padding-block: clamp(2rem, 8vw, 6rem); }
-.intro h1 { margin: 0; font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; }
-.intro p { max-width: 35rem; margin-block: 1rem 1.5rem; }
-.intro__link { display: inline-flex; min-height: 2.75rem; align-items: center; padding: .5rem 1rem; border-radius: .65rem; background: #165544; color: white; font-weight: 700; text-decoration: none; }
-:focus-visible { outline: 3px solid #7a3a00; outline-offset: 3px; }
-.footer { padding-block: 1rem; border-top: 1px solid #c9d6ce; }
+@import url("./styles.css");
+
+.intro {
+  padding-block: clamp(2.5rem, 8vw, 6rem);
+}
+
+.intro p {
+  max-width: 33rem;
+  margin-block: 1.2rem 1.5rem;
+  font-size: 1.1rem;
+}
+
+.api h1 { margin-bottom: 1rem; }
+.api p, .api__routes { max-width: 48rem; }
+.api p { margin-block: .7rem; }
+.api code { overflow-wrap: anywhere; }
+.api a { text-underline-offset: .22em; }
+.api__routes { margin-block: .95rem; }
+.api__routes div:first-child { border-top: 1px solid var(--rule); }
+.api__routes div { padding-block: .55rem; border-bottom: 1px solid var(--line); }
+.api__routes dt { font-weight: 650; }
+.api__routes dd { margin: .1rem 0 0; color: var(--muted); }
+
+@media (min-width: 46rem) {
+  .api__routes div { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1rem; }
+  .api__routes dd { margin: 0; }
+}

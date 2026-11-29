@@ -3,6 +3,8 @@ const notice = document.querySelector('#notice');
 const logout = document.querySelector('#logout');
 const demo = document.body.dataset.mode === 'demo';
 const storageKey = 'workout-diary-demo-v1';
+const demoSessionKey = 'workout-diary-demo-session';
+const demoAccount = { username: 'демо1', password: 'демо123' };
 const collection = './api/workouts/';
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -11,7 +13,7 @@ let guest = false;
 let loadingDemo;
 
 document.querySelector('#demo').hidden = !demo;
-document.querySelector('#api-link').hidden = demo;
+if (!demo) document.querySelector('#api-link').href = './api/';
 
 class RequestError extends Error {
   constructor(message, status) {
@@ -99,27 +101,35 @@ function setScreen(title, content, focus = false) {
 }
 
 function backLink(label, href = '#history') {
-  return `<a class="button button--plain back" href="${href}">${label}</a>`;
+  return `<a class="back" href="${href}"><span aria-hidden="true">←</span> ${label}</a>`;
 }
 
 function history(rows, focus) {
   setScreen('Мои тренировки', `
-    <div class="heading"><div><h1></h1><p>История занятий и выполненные упражнения</p></div>
+    <div class="heading heading--history"><h1></h1>
       <a class="button button--primary" href="#new">Добавить тренировку</a></div>
-    <div class="cards"></div><p class="state" hidden>История пока пуста. Добавьте первую тренировку.</p>`, focus);
+    <div class="workout-list__header" aria-hidden="true"><span>Дата</span><span>Тренировка</span><span>Упражнения</span></div>
+    <ul class="workout-list"></ul><p class="state" hidden>История пока пуста. Добавьте первую тренировку.</p>`, focus);
   screen.querySelector('.state').hidden = rows.length > 0;
-  const cards = screen.querySelector('.cards');
+  screen.querySelector('.workout-list__header').hidden = rows.length === 0;
+  const list = screen.querySelector('.workout-list');
   for (const row of rows) {
-    const card = document.createElement('article');
-    card.className = 'card';
-    card.innerHTML = '<time></time><h2></h2><p class="summary"></p><a class="button button--plain">Открыть</a>';
-    workoutDate(card.querySelector('time'), row.date);
-    card.querySelector('h2').textContent = row.title;
-    card.querySelector('.summary').textContent = `Упражнений: ${row.exercises.length}`;
-    const link = card.querySelector('a');
+    const item = document.createElement('li');
+    item.innerHTML = `<a class="workout-row"><time></time><h2></h2>
+      <span class="workout-row__count"><span class="workout-row__count-label">Упражнений: </span><span></span></span>
+      <span class="workout-row__open">Открыть <span aria-hidden="true">→</span></span></a>`;
+    const time = item.querySelector('time');
+    const count = item.querySelector('.workout-row__count');
+    time.id = `workout-date-${row.id}`;
+    count.id = `workout-count-${row.id}`;
+    workoutDate(time, row.date);
+    item.querySelector('h2').textContent = row.title;
+    count.lastElementChild.textContent = row.exercises.length;
+    const link = item.querySelector('a');
     link.href = `#workout/${row.id}`;
     link.setAttribute('aria-label', `Открыть тренировку «${row.title}»`);
-    cards.append(card);
+    link.setAttribute('aria-describedby', `${time.id} ${count.id}`);
+    list.append(item);
   }
 }
 
@@ -161,7 +171,7 @@ function formError(target, error) {
 function workoutForm(row, focus) {
   const destination = row ? `#workout/${row.id}` : '#history';
   setScreen(row ? 'Редактировать тренировку' : 'Новая тренировка', `${backLink(row ? 'К тренировке' : 'Все тренировки', destination)}
-    <div class="heading"><div><h1></h1><p>Запишите дату занятия, упражнения и нагрузку.</p></div></div>
+    <div class="heading"><h1></h1></div>
     <form class="form panel">
       <div class="form__fields"><label class="field">Название тренировки<input name="title" required maxlength="120" placeholder="Например, ноги и корпус"></label>
       <label class="field">Дата<input name="date" type="date" required></label></div>
@@ -237,11 +247,15 @@ function workoutForm(row, focus) {
 function auth(register, focus) {
   guest = true;
   logout.hidden = true;
-  setScreen(register ? 'Регистрация' : 'Вход в дневник', `<div class="heading"><h1></h1></div>
-    <form class="form form--auth panel"><label class="field">Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+  const accountField = demo
+    ? '<label class="field">Логин<input name="username" autocomplete="username" maxlength="80" autocapitalize="none" spellcheck="false" required></label>'
+    : '<label class="field">Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>';
+  setScreen(register ? 'Регистрация' : 'Вход в дневник', `<div class="heading"><h1></h1>${demo ? '<p>Войдите под учебным аккаунтом.</p>' : ''}</div>
+    <form class="form form--auth panel"${demo ? ' aria-describedby="demo-credentials"' : ''}>${accountField}
     <label class="field">Пароль<input type="password" name="password" maxlength="256" autocomplete="${register ? 'new-password' : 'current-password'}" required></label>
     <p class="error" role="alert" hidden></p><div class="actions"><button class="button button--primary" type="submit">${register ? 'Зарегистрироваться' : 'Войти'}</button>
-    <a class="button button--plain" href="${register ? '#login' : '#register'}">${register ? 'К входу' : 'Создать аккаунт'}</a></div></form>`, focus);
+    ${demo ? '' : `<a class="button button--plain" href="${register ? '#login' : '#register'}">${register ? 'К входу' : 'Создать аккаунт'}</a>`}</div>
+    ${demo ? `<p class="form__hint" id="demo-credentials">Логин <code>${demoAccount.username}</code>, пароль <code>${demoAccount.password}</code></p>` : ''}</form>`, focus);
   const form = screen.querySelector('form');
   const submit = form.querySelector('[type=submit]');
   const feedback = form.querySelector('[role=alert]');
@@ -251,8 +265,15 @@ function auth(register, focus) {
     feedback.hidden = true;
     try {
       const values = Object.fromEntries(new FormData(form));
-      if (register) await request('./api/auth/register/', 'POST', values);
-      await request('./api/auth/login/', 'POST', values);
+      if (demo) {
+        if (values.username.trim() !== demoAccount.username || values.password !== demoAccount.password) {
+          throw new Error('Неверный логин или пароль. Используйте данные под кнопкой «Войти».');
+        }
+        sessionStorage.setItem(demoSessionKey, 'signed-in');
+      } else {
+        if (register) await request('./api/auth/register/', 'POST', values);
+        await request('./api/auth/login/', 'POST', values);
+      }
       guest = false;
       logout.hidden = false;
       if (location.hash === '#history') await render(true);
@@ -269,18 +290,22 @@ function auth(register, focus) {
 async function render(focus = false) {
   const version = ++routeVersion;
   const route = location.hash.slice(1) || 'history';
-  if (!demo && (route === 'login' || route === 'register' || guest)) {
+  const needsLogin = demo
+    ? sessionStorage.getItem(demoSessionKey) !== 'signed-in'
+    : route === 'login' || route === 'register' || guest;
+  if (needsLogin) {
     screen.removeAttribute('aria-busy');
-    auth(route === 'register', focus);
+    auth(!demo && route === 'register', focus);
     return;
   }
+  if (demo) logout.hidden = false;
   const match = route.match(/^(workout|edit)\/([1-9]\d*)$/);
   screen.setAttribute('aria-busy', 'true');
   setScreen('Дневник тренировок', '<div class="heading"><h1></h1></div><p class="state" role="status">Загрузка…</p>');
   try {
     const result = await workouts('GET', match ? Number(match[2]) : undefined);
     if (version !== routeVersion) return;
-    logout.hidden = demo;
+    logout.hidden = false;
     if (route === 'new') workoutForm(null, focus);
     else if (match?.[1] === 'edit') workoutForm(result, focus);
     else if (match) detail(result, focus);
@@ -302,8 +327,10 @@ async function render(focus = false) {
 logout.addEventListener('click', async () => {
   logout.disabled = true;
   try {
-    await request('./api/auth/logout/', 'POST');
-    location.hash = 'login';
+    if (demo) sessionStorage.removeItem(demoSessionKey);
+    else await request('./api/auth/logout/', 'POST');
+    if (location.hash === '#login') await render(true);
+    else location.hash = 'login';
     showNotice('Вы вышли из дневника.');
   } catch (error) {
     showNotice(error.message, true);
