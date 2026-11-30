@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swagger UI — Дневник тренировок</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
+  <style>
+    body { margin: 0; background: #fafafa; color: #24292f; font: 1rem/1.5 system-ui, sans-serif; }
+    .guide { max-width: 82rem; padding: 1rem 1.25rem 0; margin-inline: auto; }
+    .guide p { margin: .5rem 0 0; }
+  </style>
+</head>
+<body>
+  <header class="guide">
+    <a href="../">К списку маршрутов</a> · <a href="../schema/">Схема OpenAPI</a>
+    <p>Для операций с тренировками войдите через <code>POST /api/auth/login/</code> или в интерфейсе дневника. Swagger UI использует сессию браузера и автоматически добавляет CSRF-токен.</p>
+  </header>
+  <main id="swagger-ui"></main>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+          integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
+  <script>
+    if (typeof SwaggerUIBundle === 'function') {
+      SwaggerUIBundle({
+        dom_id: '#swagger-ui',
+        url: '../schema/',
+        docExpansion: 'list',
+        defaultModelsExpandDepth: -1,
+        validatorUrl: null,
+        showMutatedRequest: false,
+        async requestInterceptor(request) {
+          const target = new URL(request.url, window.location.href);
+          const method = (request.method || 'GET').toUpperCase();
+          if (target.origin === window.location.origin && ['POST', 'PUT', 'DELETE'].includes(method)) {
+            const response = await fetch('../auth/csrf/', { cache: 'no-store', credentials: 'same-origin' });
+            if (!response.ok) throw new Error('Не удалось получить CSRF-токен.');
+            const { csrfToken } = await response.json();
+            request.headers = { ...request.headers, 'X-CSRFToken': csrfToken };
+          }
+          return request;
+        },
+      });
+    } else {
+      document.querySelector('#swagger-ui').textContent = 'Swagger UI не загрузился. Проверьте подключение к интернету или откройте схему OpenAPI.';
+    }
+  </script>
+</body>
+</html>

@@ -199,7 +199,13 @@ def api_index(request):
     rows = "".join(f"<tr><td>{method}</td><td><code>{address}</code></td><td>{label}</td></tr>"
                    for method, address, label in ROUTES)
     return html("API дневника тренировок", f"<p><small>{escape(request.build_absolute_uri('/'))}</small></p>"
+                '<p><a href="swagger/">Открыть Swagger UI</a> · <a href="schema/">Схема OpenAPI</a></p>'
                 f"<table><tr><th>Метод</th><th>Адрес</th><th>Назначение</th></tr>{rows}</table>")
+
+
+@require_GET
+def api_documentation(request, filename, content_type):
+    return FileResponse(Path(__file__).with_name(filename).open("rb"), content_type=content_type)
 
 
 urlpatterns = [
@@ -209,6 +215,8 @@ urlpatterns = [
     path("styles.css", frontend_asset, {"filename": "styles.css", "content_type": "text/css"}),
     path("app.js", frontend_asset, {"filename": "app.js", "content_type": "text/javascript"}),
     path("api/", api_index),
+    path("api/swagger/", api_documentation, {"filename": "swagger.html", "content_type": "text/html; charset=utf-8"}),
+    path("api/schema/", api_documentation, {"filename": "openapi.json", "content_type": "application/json"}),
     path("api/auth/csrf/", csrf),
     path("api/auth/register/", register),
     path("api/auth/login/", sign_in),
