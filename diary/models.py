@@ -35,6 +35,7 @@ class Exercise(models.Model):
     sets = models.PositiveIntegerField()
     reps = models.PositiveIntegerField()
     weight_kg = models.DecimalField(max_digits=6, decimal_places=2)
+    muscle_group = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         db_table = "workout_exercises"

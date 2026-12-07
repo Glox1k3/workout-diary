@@ -3,7 +3,7 @@
   "info": {
     "title": "API дневника тренировок",
     "version": "1.0.0",
-    "description": "Регистрация, вход и операции с личной историей. Для POST, PUT и DELETE нужен CSRF-токен. Swagger UI добавляет его автоматически."
+    "description": "Регистрация, сессия и личная история. В серверной версии Swagger UI добавляет CSRF-токен для POST, PUT и DELETE."
   },
   "servers": [{ "url": "/" }],
   "tags": [{ "name": "Учётная запись" }, { "name": "Тренировки" }],
@@ -66,6 +66,22 @@
         "responses": {
           "204": { "description": "Сессия завершена" },
           "403": { "$ref": "#/components/responses/CsrfRejected" }
+        }
+      }
+    },
+    "/api/auth/session/": {
+      "get": {
+        "tags": ["Учётная запись"],
+        "summary": "Проверить текущую сессию",
+        "security": [{ "Session": [] }],
+        "responses": {
+          "200": {
+            "description": "Активная сессия",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["email"], "properties": { "email": { "type": "string", "format": "email" } }
+            } } }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" }
         }
       }
     },
@@ -185,7 +201,8 @@
           "weight_kg": {
             "oneOf": [{ "type": "string" }, { "type": "number", "minimum": 0, "maximum": 9999.99 }],
             "description": "Вес от 0 до 9999,99 кг с точностью до двух знаков после запятой"
-          }
+          },
+          "muscle_group": { "type": "integer", "minimum": 0, "maximum": 4, "nullable": true, "description": "Группа мышц: 0 — ноги, 1 — спина, 2 — грудь, 3 — плечи, 4 — руки." }
         }
       },
       "Exercise": {
@@ -195,7 +212,8 @@
           "name": { "type": "string" },
           "sets": { "type": "integer" },
           "reps": { "type": "integer" },
-          "weight_kg": { "type": "string", "example": "20.00" }
+          "weight_kg": { "type": "string", "example": "20.00" },
+          "muscle_group": { "type": "integer", "minimum": 0, "maximum": 4, "nullable": true }
         }
       },
       "WorkoutInput": {

@@ -25,6 +25,7 @@ class ExerciseForm(forms.Form):
     sets = forms.IntegerField(min_value=1, max_value=2147483647)
     reps = forms.IntegerField(min_value=1, max_value=2147483647)
     weight_kg = forms.DecimalField(min_value=0, max_digits=6, decimal_places=2)
+    muscle_group = forms.IntegerField(required=False, min_value=0, max_value=4)
 
 
 def failure(message, status=400):
@@ -85,12 +86,19 @@ def sign_out(request):
     return HttpResponse(status=204)
 
 
+@require_GET
+def current_session(request):
+    if not request.user.is_authenticated:
+        return failure("Войдите в систему.", 401)
+    return JsonResponse({"email": request.user.email})
+
+
 def serialize(workout):
     return {
         "id": workout.pk, "title": workout.title, "date": workout.date.isoformat(),
         "exercises": [
             {"id": row.pk, "name": row.name, "sets": row.sets, "reps": row.reps,
-             "weight_kg": str(row.weight_kg)}
+             "weight_kg": str(row.weight_kg), "muscle_group": row.muscle_group}
             for row in workout.exercises.all()
         ],
     }
@@ -162,6 +170,7 @@ ROUTES = [
     ("POST", "/api/auth/register/", "Зарегистрировать пользователя"),
     ("POST", "/api/auth/login/", "Начать сессию"),
     ("POST", "/api/auth/logout/", "Завершить сессию"),
+    ("GET", "/api/auth/session/", "Проверить текущую сессию"),
     ("GET", "/api/workouts/", "Получить историю"),
     ("POST", "/api/workouts/", "Создать тренировку с упражнениями"),
     ("GET", "/api/workouts/{id}/", "Открыть тренировку"),
@@ -186,6 +195,12 @@ def index(request):
     return HttpResponse(source.replace('data-mode="demo"', 'data-mode="server"', 1))
 
 
+@require_GET
+def demo_index(request):
+    source = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    return HttpResponse(source.replace('data-mode="demo"', 'data-mode="server-demo"', 1))
+
+
 FRONTEND = Path(__file__).resolve().parents[1] / "docs"
 
 
@@ -199,28 +214,30 @@ def api_index(request):
     rows = "".join(f"<tr><td>{method}</td><td><code>{address}</code></td><td>{label}</td></tr>"
                    for method, address, label in ROUTES)
     return html("API дневника тренировок", f"<p><small>{escape(request.build_absolute_uri('/'))}</small></p>"
-                '<p><a href="swagger/">Открыть Swagger UI</a> · <a href="schema/">Схема OpenAPI</a></p>'
+                '<p><a href="/">К дневнику</a> · <a href="swagger/">Открыть Swagger UI</a> · <a href="schema/">Схема API</a></p>'
                 f"<table><tr><th>Метод</th><th>Адрес</th><th>Назначение</th></tr>{rows}</table>")
-
-
-@require_GET
-def api_documentation(request, filename, content_type):
-    return FileResponse(Path(__file__).with_name(filename).open("rb"), content_type=content_type)
-
 
 urlpatterns = [
     path("", index),
+    path("demo/", demo_index),
     path("about.html", frontend_asset, {"filename": "about.html", "content_type": "text/html; charset=utf-8"}),
     path("about.css", frontend_asset, {"filename": "about.css", "content_type": "text/css"}),
     path("styles.css", frontend_asset, {"filename": "styles.css", "content_type": "text/css"}),
     path("app.js", frontend_asset, {"filename": "app.js", "content_type": "text/javascript"}),
     path("api/", api_index),
-    path("api/swagger/", api_documentation, {"filename": "swagger.html", "content_type": "text/html; charset=utf-8"}),
-    path("api/schema/", api_documentation, {"filename": "openapi.json", "content_type": "application/json"}),
+    path("api/swagger/", frontend_asset, {"filename": "swagger.html", "content_type": "text/html; charset=utf-8"}),
+    path("api/swagger/vendor/swagger-ui/swagger-ui.css", frontend_asset, {
+        "filename": "vendor/swagger-ui/swagger-ui.css", "content_type": "text/css",
+    }),
+    path("api/swagger/vendor/swagger-ui/swagger-ui-bundle.js", frontend_asset, {
+        "filename": "vendor/swagger-ui/swagger-ui-bundle.js", "content_type": "text/javascript",
+    }),
+    path("api/schema/", frontend_asset, {"filename": "openapi.json", "content_type": "application/json"}),
     path("api/auth/csrf/", csrf),
     path("api/auth/register/", register),
     path("api/auth/login/", sign_in),
     path("api/auth/logout/", sign_out),
+    path("api/auth/session/", current_session),
     path("api/workouts/", workouts),
     path("api/workouts/<int:pk>/", detail),
 ]

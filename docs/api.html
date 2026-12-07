@@ -13,13 +13,14 @@
   <main class="container content api">
     <a class="back" href="./"><span aria-hidden="true">←</span> К дневнику</a>
     <h1>API дневника</h1>
-    <p>На GitHub Pages демонстрационный вход действует в текущей вкладке. Начальные тренировки загружаются из <code>demo.json</code>, а изменения сохраняются в браузере и доступны после повторного входа.</p>
-    <p>При запуске в Docker интерфейс обменивается JSON с сервером Django, а тренировки сохраняются в PostgreSQL. Для запросов, меняющих данные или сессию, интерфейс передаёт заголовок <code>X-CSRFToken</code>.</p>
+    <p>При запуске через Django аккаунты и выполненные тренировки хранятся на сервере. GitHub Pages показывает демонстрацию с данными в браузере.</p>
+    <p><a href="./swagger.html">Открыть Swagger UI</a> · <a href="./openapi.json">Схема API</a></p>
     <dl class="api__routes">
       <div><dt><code>GET /api/auth/csrf/</code></dt><dd>Получить CSRF-токен.</dd></div>
       <div><dt><code>POST /api/auth/register/</code></dt><dd>Создать аккаунт.</dd></div>
       <div><dt><code>POST /api/auth/login/</code></dt><dd>Войти по электронной почте и паролю.</dd></div>
       <div><dt><code>POST /api/auth/logout/</code></dt><dd>Завершить серверную сессию.</dd></div>
+      <div><dt><code>GET /api/auth/session/</code></dt><dd>Проверить текущую сессию.</dd></div>
       <div><dt><code>GET, POST /api/workouts/</code></dt><dd>Получить историю или добавить тренировку.</dd></div>
       <div><dt><code>GET, PUT, DELETE /api/workouts/{id}/</code></dt><dd>Открыть, обновить или удалить тренировку.</dd></div>
     </dl>
