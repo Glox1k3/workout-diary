@@ -21,6 +21,7 @@
         <a href="#author">Автор</a>
         <a class="api-link" data-api href="./api.html">API <span aria-hidden="true">↗</span></a>
       </nav>
+      <button class="theme-switch" id="theme-switch" type="button" role="switch" aria-label="Тёмная тема" aria-checked="false" title="Включить тёмную тему"><span class="theme-icon" aria-hidden="true"></span></button>
     </div>
   </header>
 
@@ -90,6 +91,21 @@
   </footer>
 
   <script>
+    const themeSwitch = document.querySelector('#theme-switch');
+    function updateThemeSwitch(dark) {
+      themeSwitch.setAttribute('aria-checked', String(dark));
+      themeSwitch.title = dark ? 'Включить светлую тему' : 'Включить тёмную тему';
+    }
+    updateThemeSwitch(document.documentElement.dataset.theme === 'dark');
+    themeSwitch.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      const theme = dark ? 'dark' : 'light';
+      themeSwitch.dataset.animated = '';
+      document.documentElement.dataset.theme = theme;
+      updateThemeSwitch(dark);
+      try { localStorage.setItem('workout-diary-theme', theme); }
+      catch { /* The selected theme still applies to the current page. */ }
+    });
     if (document.body.dataset.mode === 'server') {
       document.querySelectorAll('[data-app]').forEach(link => {
         link.firstChild.textContent = 'Открыть дневник ';
