@@ -191,17 +191,25 @@ def html(title, body):
 
 @require_GET
 def index(request):
-    source = (FRONTEND / "index.html").read_text(encoding="utf-8")
-    return HttpResponse(source.replace('data-mode="demo"', 'data-mode="server"', 1))
+    return render_frontend("index.html", "server")
+
+
+@require_GET
+def diary_app(request):
+    return render_frontend("app.html", "server")
 
 
 @require_GET
 def demo_index(request):
-    source = (FRONTEND / "index.html").read_text(encoding="utf-8")
-    return HttpResponse(source.replace('data-mode="demo"', 'data-mode="server-demo"', 1))
+    return render_frontend("app.html", "server-demo")
 
 
 FRONTEND = Path(__file__).resolve().parents[1] / "docs"
+
+
+def render_frontend(filename, mode):
+    source = (FRONTEND / filename).read_text(encoding="utf-8")
+    return HttpResponse(source.replace('data-mode="demo"', f'data-mode="{mode}"', 1))
 
 
 @require_GET
@@ -214,12 +222,20 @@ def api_index(request):
     rows = "".join(f"<tr><td>{method}</td><td><code>{address}</code></td><td>{label}</td></tr>"
                    for method, address, label in ROUTES)
     return html("API дневника тренировок", f"<p><small>{escape(request.build_absolute_uri('/'))}</small></p>"
-                '<p><a href="/">К дневнику</a> · <a href="swagger/">Открыть Swagger UI</a> · <a href="schema/">Схема API</a></p>'
+                '<p><a href="/">На главную</a> · <a href="swagger/">Открыть Swagger UI</a> · <a href="schema/">Схема API</a></p>'
                 f"<table><tr><th>Метод</th><th>Адрес</th><th>Назначение</th></tr>{rows}</table>")
 
 urlpatterns = [
     path("", index),
+    path("app.html", diary_app),
     path("demo/", demo_index),
+    path("landing.css", frontend_asset, {"filename": "landing.css", "content_type": "text/css"}),
+    path("images/glox1k3-avatar.jpg", frontend_asset, {
+        "filename": "images/glox1k3-avatar.jpg", "content_type": "image/jpeg",
+    }),
+    path("images/workout-barbell.webp", frontend_asset, {
+        "filename": "images/workout-barbell.webp", "content_type": "image/webp",
+    }),
     path("about.html", frontend_asset, {"filename": "about.html", "content_type": "text/html; charset=utf-8"}),
     path("about.css", frontend_asset, {"filename": "about.css", "content_type": "text/css"}),
     path("styles.css", frontend_asset, {"filename": "styles.css", "content_type": "text/css"}),
