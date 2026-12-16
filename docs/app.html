@@ -377,6 +377,7 @@ section[data-open="true"]{animation:appear .38s var(--snap)}
 <button type="submit" class="btn primary auth-submit" id="auth-submit">Войти</button>
 </form>
 <div class="auth-bottom"><button type="button" class="btn" id="auth-alternate">Регистрация</button></div>
+<p class="subtitle" id="registration-note" role="status" hidden>Регистрация доступна при запуске серверной версии. Здесь можно нажать «Войти в демо» и попробовать дневник.</p>
 <div class="auth-demo" id="auth-demo">
 <p class="subtitle">Логин <strong>демо1</strong> · пароль <strong>демо123</strong></p>
 <button type="button" class="btn" id="quick-demo">Войти в демо</button>
@@ -6560,6 +6561,7 @@ function authFeedback(message=''){
 }
 function showAuth(register,focus=true){
   registering=serverMode&&register;
+  id('registration-note').hidden=!register||serverMode||serverDemo;
   authForm.reset();
   const {identity,password,confirmation}=authForm.elements;
   identity.type=registering?'email':'text';
@@ -6587,14 +6589,21 @@ function setAuthBusy(busy){
   authForm.setAttribute('aria-busy',String(busy));
 }
 id('auth-alternate').onclick=()=>{
+  if(serverDemo){
+    location.assign('../app.html#register');
+    return;
+  }
   if(!serverMode){
-    location.assign(serverDemo?'../app.html#register':'http://127.0.0.1:8766/app.html#register');
+    id('registration-note').hidden=false;
     return;
   }
   location.hash=registering?'login':'register';
 };
 window.addEventListener('hashchange',()=>{
-  if(serverMode&&!signedIn)showAuth(location.hash==='#register');
+  if(signedIn)return;
+  const register=location.hash==='#register';
+  if(serverMode)showAuth(register);
+  else if(!serverDemo)id('registration-note').hidden=!register;
 });
 function openDemo(){
   if(serverMode)location.assign('./demo/#start-demo');
