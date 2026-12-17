@@ -161,6 +161,7 @@ button:disabled{opacity:.52;cursor:default}
 .auth-card{padding:clamp(21px,4vw,47px);align-self:center}
 .auth-card h1{font-size:clamp(2.6rem,6vw,4.3rem)}
 .auth-card form{margin-top:22px}
+.auth-profile-fields{display:grid;gap:12px}
 .auth-card .auth-submit{width:100%}
 .auth-bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px}
 .auth-demo{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
@@ -369,6 +370,10 @@ section[data-open="true"]{animation:appear .38s var(--snap)}
 <h1 id="auth-title" tabindex="-1">Вход в дневник</h1>
 <p class="subtitle" id="auth-mode-note">Демонстрационная версия. Записи сохраняются в этом браузере.</p>
 <form id="auth-form" method="post">
+<div class="auth-profile-fields" id="auth-profile-fields" hidden>
+<label>Возраст<input name="age" type="number" inputmode="numeric" min="1" max="150" step="1" disabled></label>
+<label>Имя<input name="displayName" autocomplete="given-name" maxlength="60" disabled></label>
+</div>
 <label><span id="auth-identity-label">Почта или демологин</span><input name="identity" autocomplete="username" maxlength="254" autocapitalize="none" spellcheck="false" required></label>
 <label>Пароль<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
 <label id="auth-confirm" hidden>Повторите пароль<input name="confirmation" type="password" autocomplete="new-password" maxlength="128" disabled></label>
@@ -377,7 +382,6 @@ section[data-open="true"]{animation:appear .38s var(--snap)}
 <button type="submit" class="btn primary auth-submit" id="auth-submit">Войти</button>
 </form>
 <div class="auth-bottom"><button type="button" class="btn" id="auth-alternate">Регистрация</button></div>
-<p class="subtitle" id="registration-note" role="status" hidden>Регистрация доступна при запуске серверной версии. Здесь можно нажать «Войти в демо» и попробовать дневник.</p>
 <div class="auth-demo" id="auth-demo">
 <p class="subtitle">Логин <strong>демо1</strong> · пароль <strong>демо123</strong></p>
 <button type="button" class="btn" id="quick-demo">Войти в демо</button>
@@ -5657,6 +5661,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey='workout-diary-design-preview-v2';
 const demoAccount={login:'демо1',password:'демо123'};
 const signInKey='workout-diary-preview-signed-in';
+const localProfilePrefix='workout-diary-local-profile:';
 const serverMode=document.body.dataset.mode==='server';
 const serverDemo=document.body.dataset.mode==='server-demo';
 const dayStamp=(offset=0)=>{
@@ -5695,10 +5700,11 @@ function saveDiary(){
   catch{ /* Keep the current preview usable if storage is unavailable. */ }
 }
 function diaryStorageKey(){
-  return signedIn===demoAccount.login?storageKey:storageKey+':'+signedIn;
+  if(signedIn===demoAccount.login)return storageKey;
+  return storageKey+(serverMode?':':':local:')+signedIn;
 }
 function loadAccountDiary(){
-  const demo=!serverMode;
+  const demo=signedIn===demoAccount.login;
   entries=demo?structuredClone(demoEntries):[];
   plans=demo?structuredClone(initialPlans):[];
   scheduled=[];
@@ -6555,29 +6561,65 @@ function historyReplaceWithoutHash(){
 }
 const authForm=id('auth-form');
 let registering=false;
+function loadLocalProfile(login){
+  try{
+    return JSON.parse(localStorage.getItem(localProfilePrefix+login));
+  }catch{
+    throw new Error('Хранилище браузера недоступно. Проверьте настройки браузера.');
+  }
+}
+async function localPasswordHash(password,salt){
+  if(!globalThis.crypto?.subtle)throw new Error('Откройте демоверсию по HTTPS для регистрации или входа.');
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new Uint8Array(salt),iterations:600000,hash:'SHA-256'},key,256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+async function createLocalProfile(login,password,name,age){
+  if(!/^[\p{L}\p{N}._-]{3,40}$/u.test(login)){
+    throw new Error('Введите логин от 3 до 40 символов. Подойдут буквы, цифры, точка, дефис и подчёркивание.');
+  }
+  if(!name||!Number.isInteger(age)||age<1||age>150)throw new Error('Введите имя и возраст от 1 до 150 лет.');
+  if(password.length<8)throw new Error('Пароль должен содержать минимум 8 символов.');
+  if(login===demoAccount.login||loadLocalProfile(login))throw new Error('Этот логин уже занят.');
+  const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)));
+  const passwordHash=await localPasswordHash(password,salt);
+  if(loadLocalProfile(login))throw new Error('Этот логин уже занят.');
+  try{
+    localStorage.setItem(localProfilePrefix+login,JSON.stringify({name,age,salt,passwordHash}));
+  }catch{
+    throw new Error('Не удалось сохранить профиль в браузере.');
+  }
+}
 function authFeedback(message=''){
   id('auth-feedback').textContent=message;
   id('auth-feedback').hidden=!message;
 }
 function showAuth(register,focus=true){
-  registering=serverMode&&register;
-  id('registration-note').hidden=!register||serverMode||serverDemo;
+  registering=register;
   authForm.reset();
-  const {identity,password,confirmation}=authForm.elements;
-  identity.type=registering?'email':'text';
+  const {identity,password,confirmation,displayName,age}=authForm.elements;
+  const localSignUp=registering&&!serverMode;
+  const serverSignUp=registering&&serverMode;
+  id('auth-profile-fields').hidden=!localSignUp;
+  for(const field of [displayName,age]){
+    field.disabled=!localSignUp;
+    field.required=localSignUp;
+  }
+  identity.type=serverSignUp?'email':'text';
+  identity.maxLength=serverMode?254:40;
   password.autocomplete=registering?'new-password':'current-password';
   password.minLength=registering?8:1;
   password.maxLength=256;
   confirmation.maxLength=256;
-  confirmation.disabled=!registering;
-  confirmation.required=registering;
-  id('auth-confirm').hidden=!registering;
+  confirmation.disabled=!serverSignUp;
+  confirmation.required=serverSignUp;
+  id('auth-confirm').hidden=!serverSignUp;
   id('auth-password-hint').hidden=!registering;
   id('auth-demo').hidden=registering;
-  id('auth-identity-label').textContent=registering?'Электронная почта':serverMode?'Почта или демологин':'Логин';
+  id('auth-identity-label').textContent=serverSignUp?'Электронная почта':serverMode?'Почта или демологин':'Логин';
   id('auth-mode-note').textContent=serverMode
     ? 'Ваши тренировки сохраняются в личной истории.'
-    : 'Демонстрационная версия. Записи сохраняются в этом браузере.';
+    : 'Демонстрационная версия. Профили и тренировки хранятся в этом браузере.';
   id('auth-title').textContent=registering?'Регистрация':'Вход в дневник';
   id('auth-submit').textContent=registering?'Зарегистрироваться':'Войти';
   id('auth-alternate').textContent=registering?'Вернуться ко входу':'Регистрация';
@@ -6589,21 +6631,10 @@ function setAuthBusy(busy){
   authForm.setAttribute('aria-busy',String(busy));
 }
 id('auth-alternate').onclick=()=>{
-  if(serverDemo){
-    location.assign('../app.html#register');
-    return;
-  }
-  if(!serverMode){
-    id('registration-note').hidden=false;
-    return;
-  }
   location.hash=registering?'login':'register';
 };
 window.addEventListener('hashchange',()=>{
-  if(signedIn)return;
-  const register=location.hash==='#register';
-  if(serverMode)showAuth(register);
-  else if(!serverDemo)id('registration-note').hidden=!register;
+  if(!signedIn)showAuth(location.hash==='#register');
 });
 function openDemo(){
   if(serverMode)location.assign('./demo/#start-demo');
@@ -6617,7 +6648,7 @@ authForm.onsubmit=async event=>{
   const fields=authForm.elements;
   const identity=fields.identity.value.trim().toLowerCase();
   const password=fields.password.value;
-  if(registering&&password!==fields.confirmation.value){
+  if(registering&&serverMode&&password!==fields.confirmation.value){
     authFeedback('Пароли не совпадают.');
     fields.confirmation.focus();
     return;
@@ -6633,7 +6664,15 @@ authForm.onsubmit=async event=>{
       const {email}=await serverRequest('auth/login/','POST',credentials);
       await enterDiary(email);
     }else{
-      throw new Error('Неверный демологин или пароль.');
+      if(registering){
+        await createLocalProfile(identity,password,fields.displayName.value.trim(),fields.age.valueAsNumber);
+      }else{
+        const profile=loadLocalProfile(identity);
+        if(!profile||await localPasswordHash(password,profile.salt)!==profile.passwordHash){
+          throw new Error('Неверный логин или пароль.');
+        }
+      }
+      await enterDiary(identity);
     }
     authForm.reset();
   }catch(error){
@@ -6683,11 +6722,15 @@ async function restoreDiary(){
     }finally{
       setAuthBusy(false);
     }
+  }else if(location.hash==='#start-demo'){
+    await enterDiary(demoAccount.login,false);
   }else{
-    let restored;
-    try{restored=sessionStorage.getItem(signInKey);}
-    catch{restored=null;}
-    if(restored===demoAccount.login||location.hash==='#start-demo')await enterDiary(demoAccount.login,false);
+    try{
+      const restored=sessionStorage.getItem(signInKey);
+      if(restored&&(restored===demoAccount.login||loadLocalProfile(restored)))await enterDiary(restored,false);
+    }catch(error){
+      if(error.name!=='SecurityError')authFeedback(error.message);
+    }
   }
 }
 restoreDiary();
